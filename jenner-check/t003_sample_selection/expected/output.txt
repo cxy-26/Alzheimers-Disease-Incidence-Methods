@@ -1,0 +1,298 @@
+AD Prevalence                                                                                                     07:11 Monday, December 7, 2026     1
+
+The CONTENTS Procedure
+
+Data Set Name        WORK.BYRACE_2017_T     Observations          1
+Member Type          DATA                   Variables             4
+Engine               PARQUET                Indexes               0
+Created              12/07/2026 07:11:52    Deleted Observations  0
+Last Modified        12/07/2026 07:11:52    Compressed            CHAR
+Protection                                  Reuse Space           NO
+Data Set Type                               Point to Observations YES
+Label                                       Sorted                NO
+Encoding             utf-8  Unicode (UTF-8)
+
+
+                                               Engine/Host Dependent Information
+
+Filename           /tmp/work/r_bde19b503080487dbbdcc9421ca451ca/work/b843ad97-b558-4b5f-94f8-ed42e1e3fe68/byrace_2017_t.parquet
+Release Created    1.5.135
+Host Created       LINUX
+Inode Number       14867355
+Access Permission  rw-r--r--
+File Size (bytes)  2606
+
+
+Alphabetic List of Variables and Attributes
+
+#    Variable                  Type    Len
+
+3    Asian_Pacific_Islander    Num       8
+2    Black                     Num       8
+4    Hispanic                  Num       8
+1    Non_Hispanic_White        Num       8
+
+AD Prevalence                                                                                                     07:11 Monday, December 7, 2026     2
+
+The CONTENTS Procedure
+
+Data Set Name        WORK.BYAGE_2017_T      Observations          1
+Member Type          DATA                   Variables             2
+Engine               PARQUET                Indexes               0
+Created              12/07/2026 07:11:52    Deleted Observations  0
+Last Modified        12/07/2026 07:11:52    Compressed            CHAR
+Protection                                  Reuse Space           NO
+Data Set Type                               Point to Observations YES
+Label                                       Sorted                NO
+Encoding             utf-8  Unicode (UTF-8)
+
+
+                                               Engine/Host Dependent Information
+
+Filename           /tmp/work/r_bde19b503080487dbbdcc9421ca451ca/work/b843ad97-b558-4b5f-94f8-ed42e1e3fe68/byage_2017_t.parquet
+Release Created    1.5.135
+Host Created       LINUX
+Inode Number       14867356
+Access Permission  rw-r--r--
+File Size (bytes)  1561
+
+
+Alphabetic List of Variables and Attributes
+
+#    Variable     Type    Len
+
+1    _2__75_84    Num       8
+2    _3__85_      Num       8
+
+AD Prevalence                                                                                                     07:11 Monday, December 7, 2026     3
+
+The CONTENTS Procedure
+
+Data Set Name        WORK.BYSEX_2017_T      Observations          1
+Member Type          DATA                   Variables             2
+Engine               PARQUET                Indexes               0
+Created              12/07/2026 07:11:52    Deleted Observations  0
+Last Modified        12/07/2026 07:11:52    Compressed            CHAR
+Protection                                  Reuse Space           NO
+Data Set Type                               Point to Observations YES
+Label                                       Sorted                NO
+Encoding             utf-8  Unicode (UTF-8)
+
+
+                                               Engine/Host Dependent Information
+
+Filename           /tmp/work/r_bde19b503080487dbbdcc9421ca451ca/work/b843ad97-b558-4b5f-94f8-ed42e1e3fe68/bysex_2017_t.parquet
+Release Created    1.5.135
+Host Created       LINUX
+Inode Number       14867357
+Access Permission  rw-r--r--
+File Size (bytes)  1541
+
+
+Alphabetic List of Variables and Attributes
+
+#    Variable    Type    Len
+
+2    Female      Num       8
+1    Male        Num       8
+
+AD Prevalence                                                                                                     07:11 Monday, December 7, 2026     4
+
+The CONTENTS Procedure
+
+Data Set Name        WORK.BYRACE_2018_T     Observations          1
+Member Type          DATA                   Variables             4
+Engine               PARQUET                Indexes               0
+Created              12/07/2026 07:11:53    Deleted Observations  0
+Last Modified        12/07/2026 07:11:53    Compressed            CHAR
+Protection                                  Reuse Space           NO
+Data Set Type                               Point to Observations YES
+Label                                       Sorted                NO
+Encoding             utf-8  Unicode (UTF-8)
+
+
+                                               Engine/Host Dependent Information
+
+Filename           /tmp/work/r_bde19b503080487dbbdcc9421ca451ca/work/b843ad97-b558-4b5f-94f8-ed42e1e3fe68/byrace_2018_t.parquet
+Release Created    1.5.135
+Host Created       LINUX
+Inode Number       14867366
+Access Permission  rw-r--r--
+File Size (bytes)  2606
+
+
+Alphabetic List of Variables and Attributes
+
+#    Variable                  Type    Len
+
+3    Asian_Pacific_Islander    Num       8
+2    Black                     Num       8
+4    Hispanic                  Num       8
+1    Non_Hispanic_White        Num       8
+
+AD Prevalence                                                                                                     07:11 Monday, December 7, 2026     5
+
+The CONTENTS Procedure
+
+Data Set Name        WORK.BYAGE_2018_T      Observations          1
+Member Type          DATA                   Variables             2
+Engine               PARQUET                Indexes               0
+Created              12/07/2026 07:11:53    Deleted Observations  0
+Last Modified        12/07/2026 07:11:53    Compressed            CHAR
+Protection                                  Reuse Space           NO
+Data Set Type                               Point to Observations YES
+Label                                       Sorted                NO
+Encoding             utf-8  Unicode (UTF-8)
+
+
+                                               Engine/Host Dependent Information
+
+Filename           /tmp/work/r_bde19b503080487dbbdcc9421ca451ca/work/b843ad97-b558-4b5f-94f8-ed42e1e3fe68/byage_2018_t.parquet
+Release Created    1.5.135
+Host Created       LINUX
+Inode Number       14867368
+Access Permission  rw-r--r--
+File Size (bytes)  1561
+
+
+Alphabetic List of Variables and Attributes
+
+#    Variable     Type    Len
+
+1    _2__75_84    Num       8
+2    _3__85_      Num       8
+
+AD Prevalence                                                                                                     07:11 Monday, December 7, 2026     6
+
+The CONTENTS Procedure
+
+Data Set Name        WORK.BYSEX_2018_T      Observations          1
+Member Type          DATA                   Variables             2
+Engine               PARQUET                Indexes               0
+Created              12/07/2026 07:11:53    Deleted Observations  0
+Last Modified        12/07/2026 07:11:53    Compressed            CHAR
+Protection                                  Reuse Space           NO
+Data Set Type                               Point to Observations YES
+Label                                       Sorted                NO
+Encoding             utf-8  Unicode (UTF-8)
+
+
+                                               Engine/Host Dependent Information
+
+Filename           /tmp/work/r_bde19b503080487dbbdcc9421ca451ca/work/b843ad97-b558-4b5f-94f8-ed42e1e3fe68/bysex_2018_t.parquet
+Release Created    1.5.135
+Host Created       LINUX
+Inode Number       14867369
+Access Permission  rw-r--r--
+File Size (bytes)  1541
+
+
+Alphabetic List of Variables and Attributes
+
+#    Variable    Type    Len
+
+2    Female      Num       8
+1    Male        Num       8
+
+AD Prevalence                                                                                                     07:11 Monday, December 7, 2026     7
+
+The MEANS Procedure
+
+Analysis Variable : age_beg
+
+ N            Mean         Std Dev         Minimum         Maximum
+------------------------------------------------------------------
+40      82.5000000       5.0586306      75.0000000      93.0000000
+------------------------------------------------------------------
+
+AD Prevalence                                                                                                     07:11 Monday, December 7, 2026     8
+
+           A
+           s
+           i
+           a
+       N   n
+       o   _
+       n   P
+       _   a                                         e             e          e          e
+       H   c                                         n             n          n          n
+       i   i                                         r             r          r          r
+       s   f                                         A             A          A          A
+       p   i                                 a       B       a     B    a     B    a     B
+       a   c               t                 g       _       g     _    g     _    g     _         b         d       i     i
+       n   _    _          o                 e       m       e     m    e     m    e     m         i         e  r    n     n
+       i   I H  2          t                 _       o       _     o    _     o    _     o         r         a  a    s     s
+       c   s i  _ _        a                 b       _       b     _    b     _    b     _         t         t  c    a     a  a
+       _   l s  _ 3     F  l    a     _      e       y       e     y    e     y    e     y         h         h  e    m     m  n
+       W B a p  7 _     e  _    v     S      g       r       g     r    g     r    g     r         _         _  _    p     p  y
+   y   h l n a  5 _  M  m  b    g     T      2       2       2     2    2     2    2     2         d         d  d    2     2  s
+O  e   i a d n  _ 8  a  a  e    a     A      0       0       0     0    0     0    0     0         a         a  r    0     0  a
+b  a   t c e i  8 5  l  l  n    g     T      1       1       1     1    1     1    1     1         t         t  o    1     1  m
+s  r   e k r c  4 _  e  e  e    e     _      5       5       6     6    7     7    8     8         e         e  p    7     8  p
+
+1 2017 5 6 4 4 12 7 10  9 19 82.3684        .       .       .      .   .      .   .      .         .         .  .   .      .  .
+2 2018 5 6 5 5 12 9 11 10 21 82.6190        .       .       .      .   .      .   .      .         .         .  .   .      .  .
+3 all  5 6 5 5  . . 11 10 21 82.5000 N    21.0000 21.0000 21.0000 21 21.0000 21 21.0000 21 22JAN1960 01JAN1960 21 21.0000 21 21
+4 all  . . . .  . .  .  . 21   .     MIN  72.0000 11.0000 73.0000 12 74.0000 12 75.0000 12 01MAR1925         .  0  0.0000  1  1
+5 all  . . . .  . .  .  . 21   .     MAX  90.0000 12.0000 91.0000 12 92.0000 12 93.0000 12 01MAR1943         .  0  1.0000  1  1
+6 all  . . . .  . .  .  . 21   .     MEAN 79.6190 11.9048 80.6190 12 81.6190 12 82.6190 12 19JUL1935         .  0  0.9048  1  1
+7 all  . . . .  . .  .  . 21   .     STD   5.2676  0.3008  5.2676  0  5.2676  0  5.2676  0 07APR1965         .  0  0.3008  0  0
+
+AD Prevalence                                                                                                     07:11 Monday, December 7, 2026     9
+
+The CONTENTS Procedure
+
+Data Set Name        WORK.SAMP_3YRFFSPTD_0718    Observations          40
+Member Type          DATA                        Variables             28
+Engine               PARQUET                     Indexes               0
+Created              12/07/2026 07:11:52         Deleted Observations  0
+Last Modified        12/07/2026 07:11:52         Compressed            CHAR
+Protection                                       Reuse Space           NO
+Data Set Type                                    Point to Observations YES
+Label                                            Sorted                NO
+Encoding             utf-8  Unicode (UTF-8)
+
+
+                                                  Engine/Host Dependent Information
+
+Filename           /tmp/work/r_bde19b503080487dbbdcc9421ca451ca/work/b843ad97-b558-4b5f-94f8-ed42e1e3fe68/samp_3yrffsptd_0718.parquet
+Release Created    1.5.135
+Host Created       LINUX
+Inode Number       14867353
+Access Permission  rw-r--r--
+File Size (bytes)  18879
+
+
+  Alphabetic List of Variables and Attributes
+
+ #    Variable            Type    Len    Format
+
+ 4    age_beg2015         Num       8
+ 8    age_beg2016         Num       8
+12    age_beg2017         Num       8
+16    age_beg2018         Num       8
+24    age_group2017       Char      8
+26    age_group2018       Char      8
+28    anysamp             Num       8
+ 1    bene_id             Char      6
+21    birth_date          Num       8    DATE9.
+22    death_date          Num       8    DATE9.
+18    dropflag            Char      1
+ 5    enrAB_mo_yr2015     Num       8
+ 9    enrAB_mo_yr2016     Num       8
+13    enrAB_mo_yr2017     Num       8
+17    enrAB_mo_yr2018     Num       8
+ 2    enrFFS_allyr2015    Char      1
+ 6    enrFFS_allyr2016    Char      1
+10    enrFFS_allyr2017    Char      1
+14    enrFFS_allyr2018    Char      1
+25    insamp2017          Num       8
+27    insamp2018          Num       8
+ 3    ptD_allyr2015       Char      1
+ 7    ptD_allyr2016       Char      1
+11    ptD_allyr2017       Char      1
+15    ptD_allyr2018       Char      1
+19    race_bg             Char      1
+23    race_drop           Num       8
+20    sex                 Char      1
+

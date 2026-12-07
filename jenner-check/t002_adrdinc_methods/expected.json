@@ -1,0 +1,14 @@
+{
+  "_captured_at": "2026-12-07T07:12:07.678807Z",
+  "_captured_run_id": "r_763cae3b634f4ca1bac68f14953c6030",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "NOTE: The data set WORK.ADRDINC_2017_2018 has 7 observations and 36 variables.",
+    "NOTE: There were 15 observations read from the data set WORK.ANALYTICAL1."
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ]
+}

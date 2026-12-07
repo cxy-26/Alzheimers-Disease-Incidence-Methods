@@ -1,0 +1,542 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* stand-ins for the permanent libraries named in header.sas */
+5          %let outlib=work;
+6          %let datalib=work;
+7
+8          /* small mock inputs with the columns the script reads */
+9          data dementia_dt_2017_2018;
+10         	length bene_id $6 dxtypes $4;
+11         	input bene_id $ year demdx_dt :date9. dxtypes $;
+12         	samp=1;
+13         	format demdx_dt date9.;
+14         	datalines;
+26         ;
+27         run;
+NOTE: DATA WORK.DEMENTIA_DT_2017_2018
+
+NOTE: Processing inline DATALINES (11 lines)
+
+NOTE: The data set WORK.DEMENTIA_DT_2017_2018 has 11 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+28
+29         data ADdrugs_dts_0617;
+30         	length bene_id $6;
+31         	input bene_id $ year srvc_dt :date9. addrug;
+32         	format srvc_dt date9.;
+33         	datalines;
+38         ;
+39         run;
+NOTE: DATA WORK.ADDRUGS_DTS_0617
+
+NOTE: Processing inline DATALINES (4 lines)
+
+NOTE: The data set WORK.ADDRUGS_DTS_0617 has 4 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+40
+41         data bene_demog2018;
+42         	length bene_id $6;
+43         	input bene_id $ death_date :date9.;
+44         	format death_date date9.;
+45         	datalines;
+53         ;
+54         run;
+NOTE: DATA WORK.BENE_DEMOG2018
+
+NOTE: Processing inline DATALINES (7 lines)
+
+NOTE: The data set WORK.BENE_DEMOG2018 has 7 observations and 2 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+55
+56         /*********************************************************************************************/
+57         title1 'Exploring AD Incidence Definition';
+58
+59         * Author: PF;
+60         * Purpose: 	Verified ADRD Valid Verified Scenarios - skipping numbers to line up with other analysis
+61         		- 1) ADRD + RX drug
+62         		- 2) ADRD + ADRD
+63         		- 3) ADRD + Dementia Symptoms
+64         		- 4) ADRD + Death
+65         		Merging together AD drugs, Dementia claims, dementia symptoms, specialists,
+66         		& relevant CPT codes to make final analytical file
+67         		- Adding limits to the verifications:
+68         			- Death needs to occur within a year for it to count as a verify condition
+69         			- All other verification needs to occur within 2 years for it count as a verify countion;
+70
+71         options compress=yes nocenter ls=150 ps=200 errors=5 errorabend errorcheck=strict mprint merror
+72         	mergenoby=warn varlenchk=error dkricond=error dkrocond=error msglevel=i;
+NOTE: Option COMPRESS changed to YES.
+NOTE: Option LS changed to 150.
+NOTE: Option PS changed to 200.
+NOTE: Option ERRORS changed to 5.
+NOTE: Option ERRORCHECK changed to STRICT.
+NOTE: Option MERGENOBY changed to WARN.
+NOTE: Option VARLENCHK changed to ERROR.
+NOTE: Option DKRICOND changed to ERROR.
+NOTE: Option DKROCOND changed to ERROR.
+NOTE: Option MSGLEVEL changed to I.
+73         /*********************************************************************************************/
+74
+75
+76         %let minyear=2017;
+77         %let maxyear=2018;
+78
+79         data _null_;
+80         	time=mdy(12,31,&maxyear.)-mdy(1,1,&minyear.)+1;
+81         	call symput('time',time);
+82         run;
+NOTE: DATA _null_
+
+NOTE: Numeric values have been converted to character values at the places given by: (Line):(Column).
+
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+83
+84         %put &time;
+85
+86         data analytical;
+87         	format year best4.;
+88         	merge &outlib..dementia_dt_&minyear._&maxyear. (in=a rename=(demdx_dt=date)) &outlib..ADdrugs_dts_0617 (in=b rename=(srvc_dt=date));
+89         	by bene_id year date;
+90
+91         	if bene_id ne "";
+92
+93         	dx=0;
+94         	naddx=0;
+95         	addx=0;
+96         	symptom=0;
+97
+98         	if compress(dxtypes,,'l') ne "" then dx=1;
+99         	if compress(dxtypes,"A",'l') ne "" then naddx=1;
+100        	if find(dxtypes,"A") then addx=1;
+101        	if find(dxtypes,'p') then symptom=1;
+102
+103        run;
+730
+NOTE: DATA WORK.ANALYTICAL
+
+
+NOTE: There were 11 observations read from the data set WORK.DEMENTIA_DT_2017_2018.
+NOTE: There were 4 observations read from the data set WORK.ADDRUGS_DTS_0617.
+NOTE: The data set WORK.ANALYTICAL has 15 observations and 10 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+104
+105        ***** Merging to birth date and death date;
+106        data analytical1;
+107        	merge analytical (in=a) &datalib..bene_demog2018 (in=b keep=bene_id death_date);
+108        	by bene_id;
+109        	if a and b;
+110        run;
+NOTE: DATA WORK.ANALYTICAL1
+
+
+NOTE: There were 15 observations read from the data set WORK.ANALYTICAL.
+NOTE: There were 7 observations read from the data set WORK.BENE_DEMOG2018.
+NOTE: The data set WORK.ANALYTICAL1 has 15 observations and 11 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+111
+112        ***** Analysis of AD Incidence;
+113        data analytical2;
+114        	set analytical1;
+115        	by bene_id year date;
+116
+117        	if first.bene_id then do;
+118        		first_dx=.;
+119        		first_rx=.;
+120        		first_symptoms=.;
+121        	end;
+122        	retain first_dx first_rx first_symptoms;
+123
+124        	* Setting first RX, symptoms and ADRD date;
+125        	if first_dx=. and dx=1 then first_dx=date;
+126        	if first_rx=. and addrug=1 then first_rx=date;
+127        	if first_symptoms=. and symptom=1 then first_symptoms=date;
+128        	format first_dx first_rx first_symptoms mmddyy10.;
+129
+130        	* Scenario 1: Two records of ADRD dx;
+131        	retain scen_dx_inc scen_dx_vtime scen_dx_dx2dt scen_dx_inctype scen_dx_vtype scen_dx_vdt ;
+132        	format scen_dx_inc scen_dx_vdt scen_dx_dx2dt mmddyy10. scen_dx_inctype scen_dx_vtype $4.;
+133        	if first.bene_id then do;
+134        		scen_dx_inc=.;
+135        		scen_dx_inctype="";
+136        		scen_dx_vtype="";
+137        		scen_dx_vtime=.;
+138        		scen_dx_dx2dt=.;
+139        		scen_dx_vdt=.;
+140        	end;
+141        	if dx=1 then do;
+142        		if scen_dx_inc=. and .<date-scen_dx_dx2dt<=730 then do;
+143        			scen_dx_inc=scen_dx_dx2dt;
+144        			scen_dx_vdt=date;
+145        			scen_dx_vtime=date-scen_dx_inc;
+146        			scen_dx_inctype="1";
+147        			scen_dx_vtype="1";
+148        		end;
+149        		else if scen_dx_inc=. then scen_dx_dx2dt=date;
+150        	end;
+151
+152        	* Scenario RX: dx +dx, dx + Rx;
+153        	array scen_dxrx_dxdt_ [&time.] _temporary_;
+154        	array scen_dxrx_type_ [&time.] $4. _temporary_;
+155
+156        	retain scen_dxrx_inc scen_dxrx_dxdt scen_dxrx_dx2dt scen_dxrx_vdt scen_dxrx_vtime scen_dxrx_inctype scen_dxrx_vtype scen_dxrx_dx2type;
+157        	format scen_dxrx_inc scen_dxrx_dxdt scen_dxrx_dx2dt scen_dxrx_vdt mmddyy10.
+158        				 scen_dxrx_inctype scen_dxrx_vtype scen_dxrx_dx2type $4.;
+159        	if first.bene_id then do;
+160        		scen_dxrx_inc=.;
+161        		scen_dxrx_vtime=.;
+162        		scen_dxrx_dxdt=.;
+163        		scen_dxrx_dx2dt=.;
+164        		scen_dxrx_dx2type="";
+165        		scen_dxrx_vdt=.;
+166        		scen_dxrx_inctype="";
+167        		scen_dxrx_vtype="";
+168        		do i=1 to &time.;
+169        			scen_dxrx_dxdt_[i]=.;
+170        			scen_dxrx_type_[i]="";
+171        		end;
+172        	end;
+173        	day=date-mdy(1,1,&minyear.)+1;
+174        	start=max(1,date-mdy(1,1,&minyear.)-730+1);
+175        	end=min(day,&time.);
+176        	if (dx or ADdrug) and 1<=day<=&time. then do;
+177        		scen_dxrx_dxdt_[day]=date;
+178        		if dx then substr(scen_dxrx_type_[day],1,1)="1";
+179        		if addrug then substr(scen_dxrx_type_[day],2,1)="2";
+180        	end;
+181        	if scen_dxrx_inc=. then do;
+182        		do i=start to end;
+183        			if (find(scen_dxrx_type_[i],"1")) and scen_dxrx_dxdt=. then scen_dxrx_dxdt=scen_dxrx_dxdt_[i];
+184        			* getting second qualifying;
+185        			if scen_dxrx_dx2dt=. then do;
+186        				if (scen_dxrx_type_[i]="1" and scen_dxrx_dxdt_[i]>scen_dxrx_dxdt)
+187        				or (find(scen_dxrx_type_[i],"2")) then do;
+188        					scen_dxrx_dx2dt=scen_dxrx_dxdt_[i];
+189        					scen_dxrx_dx2type=scen_dxrx_type_[i];
+190        				end;
+191        			end;
+192        		end;
+193        		if scen_dxrx_dxdt ne . and scen_dxrx_dx2dt ne . then do;
+194        			if scen_dxrx_dxdt<=scen_dxrx_dx2dt then do;
+195        				scen_dxrx_inc=scen_dxrx_dxdt;
+196        				scen_dxrx_vdt=scen_dxrx_dx2dt;
+197        				if scen_dxrx_dxdt<scen_dxrx_dx2dt then substr(scen_dxrx_inctype,1,1)="1";
+198        				if scen_dxrx_dxdt=scen_dxrx_dx2dt then scen_dxrx_inctype="12";
+199        				scen_dxrx_vtype=scen_dxrx_dx2type;
+200        				scen_dxrx_vtime=scen_dxrx_dx2dt-scen_dxrx_dxdt;
+201        			end;
+202        			if scen_dxrx_dx2dt<scen_dxrx_dxdt then do;
+203        				scen_dxrx_inc=scen_dxrx_dx2dt;
+204        				scen_dxrx_vdt=scen_dxrx_dxdt;
+205        				scen_dxrx_inctype=scen_dxrx_dx2type;
+206        				scen_dxrx_vtype="1";
+207        				scen_dxrx_vtime=scen_dxrx_dxdt-scen_dxrx_dx2dt;
+208        			end;
+209        		end;
+210        		else do;
+211        			scen_dxrx_dxdt=.;
+212        			scen_dxrx_dx2dt=.;
+213        			scen_dxrx_dx2type="";
+214        		end;
+215        	end;
+216
+217        	* Scenario symp: dx +dx, dx + symp;
+218        	array scen_dxsymp_dxdt_ [&time.] _temporary_;
+219        	array scen_dxsymp_type_ [&time.] $4. _temporary_;
+220
+221        	retain scen_dxsymp_inc scen_dxsymp_dxdt scen_dxsymp_dx2dt scen_dxsymp_vdt scen_dxsymp_vtime scen_dxsymp_inctype scen_dxsymp_vtype scen_dxsymp_dx2type;
+222        	format scen_dxsymp_inc scen_dxsymp_dxdt scen_dxsymp_dx2dt scen_dxsymp_vdt mmddyy10.
+223        				 scen_dxsymp_inctype scen_dxsymp_vtype scen_dxsymp_dx2type $4.;
+224        	if first.bene_id then do;
+225        		scen_dxsymp_inc=.;
+226        		scen_dxsymp_vtime=.;
+227        		scen_dxsymp_dxdt=.;
+228        		scen_dxsymp_dx2dt=.;
+229        		scen_dxsymp_dx2type="";
+230        		scen_dxsymp_vdt=.;
+231        		scen_dxsymp_inctype="";
+232        		scen_dxsymp_vtype="";
+233        		do i=1 to &time.;
+234        			scen_dxsymp_dxdt_[i]=.;
+235        			scen_dxsymp_type_[i]="";
+236        		end;
+237        	end;
+238        	day=date-mdy(1,1,&minyear.)+1;
+239        	start=max(1,date-mdy(1,1,&minyear.)-730+1);
+240        	end=min(day,&time.);
+241        	if (dx or symptom) and 1<=day<=&time. then do;
+242        		scen_dxsymp_dxdt_[day]=date;
+243        		if dx then substr(scen_dxsymp_type_[day],1,1)="1";
+244        		if symptom then substr(scen_dxsymp_type_[day],3,1)="3";
+245        	end;
+246        	if scen_dxsymp_inc=. then do;
+247        		do i=start to end;
+248        			if (find(scen_dxsymp_type_[i],"1")) and scen_dxsymp_dxdt=. then scen_dxsymp_dxdt=scen_dxsymp_dxdt_[i];
+249        			* getting second qualifying;
+250        			if scen_dxsymp_dx2dt=. then do;
+251        				if (scen_dxsymp_type_[i]="1" and scen_dxsymp_dxdt_[i]>scen_dxsymp_dxdt)
+252        				or (find(scen_dxsymp_type_[i],"3")) then do;
+253        					scen_dxsymp_dx2dt=scen_dxsymp_dxdt_[i];
+254        					scen_dxsymp_dx2type=scen_dxsymp_type_[i];
+255        				end;
+256        			end;
+257        		end;
+258        		if scen_dxsymp_dxdt ne . and scen_dxsymp_dx2dt ne . then do;
+259        			if scen_dxsymp_dxdt<=scen_dxsymp_dx2dt then do;
+260        				scen_dxsymp_inc=scen_dxsymp_dxdt;
+261        				scen_dxsymp_vdt=scen_dxsymp_dx2dt;
+262        				if scen_dxsymp_dxdt<scen_dxsymp_dx2dt then substr(scen_dxsymp_inctype,1,1)="1";
+263        				if scen_dxsymp_dxdt=scen_dxsymp_dx2dt then scen_dxsymp_inctype="1 3";
+264        				scen_dxsymp_vtype=scen_dxsymp_dx2type;
+265        				scen_dxsymp_vtime=scen_dxsymp_dx2dt-scen_dxsymp_dxdt;
+266        			end;
+267        			if scen_dxsymp_dx2dt<scen_dxsymp_dxdt then do;
+268        				scen_dxsymp_inc=scen_dxsymp_dx2dt;
+269        				scen_dxsymp_vdt=scen_dxsymp_dxdt;
+270        				scen_dxsymp_inctype=scen_dxsymp_dx2type;
+271        				scen_dxsymp_vtype="1";
+272        				scen_dxsymp_vtime=scen_dxsymp_dxdt-scen_dxsymp_dx2dt;
+273        			end;
+274        		end;
+275        		else do;
+276        			scen_dxsymp_dxdt=.;
+277        			scen_dxsymp_dx2dt=.;
+278        			scen_dxsymp_dx2type="";
+279        		end;
+280        	end;
+281
+282        	* Scenario All: DX, RX, SYmp;
+283        	array scen_dxrxsymp_dxdt_ [&time.] _temporary_;
+284        	array scen_dxrxsymp_type_ [&time.] $4. _temporary_;
+285
+286        	retain scen_dxrxsymp_inc scen_dxrxsymp_dxdt scen_dxrxsymp_dx2dt scen_dxrxsymp_vdt scen_dxrxsymp_vtime scen_dxrxsymp_inctype scen_dxrxsymp_vtype scen_dxrxsymp_dx2type;
+287        	format scen_dxrxsymp_inc scen_dxrxsymp_dxdt scen_dxrxsymp_dx2dt scen_dxrxsymp_vdt mmddyy10.
+288        				 scen_dxrxsymp_inctype scen_dxrxsymp_vtype scen_dxrxsymp_dx2type $4.;
+289        	if first.bene_id then do;
+290        		scen_dxrxsymp_inc=.;
+291        		scen_dxrxsymp_vtime=.;
+292        		scen_dxrxsymp_dxdt=.;
+293        		scen_dxrxsymp_dx2dt=.;
+294        		scen_dxrxsymp_dx2type="";
+295        		scen_dxrxsymp_vdt=.;
+296        		scen_dxrxsymp_inctype="";
+297        		scen_dxrxsymp_vtype="";
+298        		do i=1 to &time.;
+299        			scen_dxrxsymp_dxdt_[i]=.;
+300        			scen_dxrxsymp_type_[i]="";
+301        		end;
+302        	end;
+303        	day=date-mdy(1,1,&minyear.)+1;
+304        	start=max(1,date-mdy(1,1,&minyear.)-730+1);
+305        	end=min(day,&time.);
+306        	if (dx or ADdrug or symptom) and 1<=day<=&time. then do;
+307        		scen_dxrxsymp_dxdt_[day]=date;
+308        		if dx then substr(scen_dxrxsymp_type_[day],1,1)="1";
+309        		if addrug then substr(scen_dxrxsymp_type_[day],2,1)="2";
+310        		if symptom then substr(scen_dxrxsymp_type_[day],3,1)="3";
+311        	end;
+312        	if scen_dxrxsymp_inc=. then do;
+313        		do i=start to end;
+314        			if (find(scen_dxrxsymp_type_[i],"1")) and scen_dxrxsymp_dxdt=. then scen_dxrxsymp_dxdt=scen_dxrxsymp_dxdt_[i];
+315        			* getting second qualifying;
+316        			if scen_dxrxsymp_dx2dt=. then do;
+317        				if (scen_dxrxsymp_type_[i]="1" and scen_dxrxsymp_dxdt_[i]>scen_dxrxsymp_dxdt)
+318        				or (find(scen_dxrxsymp_type_[i],"2")) or (find(scen_dxrxsymp_type_[i],"3")) then do;
+319        					scen_dxrxsymp_dx2dt=scen_dxrxsymp_dxdt_[i];
+320        					scen_dxrxsymp_dx2type=scen_dxrxsymp_type_[i];
+321        				end;
+322        			end;
+323        		end;
+324        		if scen_dxrxsymp_dxdt ne . and scen_dxrxsymp_dx2dt ne . then do;
+325        			if scen_dxrxsymp_dxdt<=scen_dxrxsymp_dx2dt then do;
+326        				scen_dxrxsymp_inc=scen_dxrxsymp_dxdt;
+327        				scen_dxrxsymp_vdt=scen_dxrxsymp_dx2dt;
+328        				if scen_dxrxsymp_dxdt<scen_dxrxsymp_dx2dt then substr(scen_dxrxsymp_inctype,1,1)="1";
+329        				if scen_dxrxsymp_dxdt=scen_dxrxsymp_dx2dt then scen_dxrxsymp_inctype=scen_dxrx_dx2type;
+330        				scen_dxrxsymp_vtype=scen_dxrxsymp_dx2type;
+331        				scen_dxrxsymp_vtime=scen_dxrxsymp_dx2dt-scen_dxrxsymp_dxdt;
+332        			end;
+333        			if scen_dxrxsymp_dx2dt<scen_dxrxsymp_dxdt then do;
+334        				scen_dxrxsymp_inc=scen_dxrxsymp_dx2dt;
+335        				scen_dxrxsymp_vdt=scen_dxrxsymp_dxdt;
+336        				scen_dxrxsymp_inctype=scen_dxrxsymp_dx2type;
+337        				scen_dxrxsymp_vtype="1";
+338        				scen_dxrxsymp_vtime=scen_dxrxsymp_dxdt-scen_dxrxsymp_dx2dt;
+339        			end;
+340        		end;
+341        		else do;
+342        			scen_dxrxsymp_dxdt=.;
+343        			scen_dxrxsymp_dx2dt=.;
+344        			scen_dxrxsymp_dx2type="";
+345        		end;
+346        	end;
+347
+348        	* Death scenarios;
+349        	if first.bene_id then do;
+350        		death_dx=.;
+351        		death_dxrx=.;
+352        		death_dxsymp=.;
+353        		death_dxrxsymp=.;
+354        		death_dx_type="    ";
+355        		death_dxrx_type="    ";
+356        		death_dxsymp_type="    ";
+357        		death_dxrxsymp_type="    ";
+358        		death_dx_vtime=.;
+359        		death_dxrx_vtime=.;
+360        		death_dxsymp_vtime=.;
+361        		death_dxrxsymp_vtime=.;
+362        	end;
+363        	retain death_dx:;
+364        	format death_dx death_dxrx death_dxsymp death_dxrxsymp mmddyy10.;
+365        	if death_dx=. and dx and .<death_date-date<=365 then do;
+366        		death_dx=date;
+367        		death_dx_vtime=death_date-date;
+368        		death_dx_type="1";
+369        	end;
+370        	if death_dxrx=. and (dx or addrug) and .<death_date-date<=365 then do;
+371        		death_dxrx=date;
+372        		death_dxrx_vtime=death_date-date;
+373        		if dx then substr(death_dxrx_type,1,1)="1";
+374        		if addrug then substr(death_dxrx_type,2,1)="2";
+375        	end;
+376        	if death_dxsymp=. and (dx or symptom) and .<death_date-date<=365 then do;
+377        		death_dxsymp=date;
+378        		death_dxsymp_vtime=death_date-date;
+379        		if dx then substr(death_dxsymp_type,1,1)="1";
+380        		if symptom then substr(death_dxsymp_type,3,1)="3";
+381        	end;
+382        	if death_dxrxsymp=. and (dx or addrug or symptom) and .<death_date-date<=365 then do;
+383        		death_dxrxsymp=date;
+384        		death_dxrxsymp_vtime=death_date-date;
+385        		if dx then substr(death_dxrxsymp_type,1,1)="1";
+386        		if addrug then substr(death_dxrxsymp_type,2,1)="2";
+387        		if symptom then substr(death_dxrxsymp_type,3,1)="3";
+388        	end;
+389
+390        	* Using death scenario as last resort if missing;
+391        	if last.bene_id then do;
+392        		if scen_dx_inc=. and death_dx ne . then do;
+393        			scen_dx_inc=death_dx;
+394        			scen_dx_vdt=death_date;
+395        			scen_dx_vtime=death_dx_vtime;
+396        			scen_dx_inctype=death_dx_type;
+397        			scen_dx_vtype="   4";
+398        		end;
+399        		if scen_dxrx_inc=. and death_dxrx ne . then do;
+400        			scen_dxrx_inc=death_dxrx;
+401        			scen_dxrx_vdt=death_date;
+402        			scen_dxrx_vtime=death_dxrx_vtime;
+403        			scen_dxrx_inctype=death_dxrx_type;
+404        			scen_dxrx_vtype="   4";
+405        		end;
+406        		if scen_dxsymp_inc=. and death_dxsymp ne . then do;
+407        			scen_dxsymp_inc=death_dxsymp;
+408        			scen_dxsymp_vdt=death_date;
+409        			scen_dxsymp_vtime=death_dxsymp_vtime;
+410        			scen_dxsymp_inctype=death_dxsymp_type;
+411        			scen_dxsymp_vtype="   4";
+412        		end;
+413        		if scen_dxrxsymp_inc=. and death_dxrxsymp ne . then do;
+414        			scen_dxrxsymp_inc=death_dxrxsymp;
+415        			scen_dxrxsymp_vdt=death_date;
+416        			scen_dxrxsymp_vtime=death_dxrxsymp_vtime;
+417        			scen_dxrxsymp_inctype=death_dxrxsymp_type;
+418        			scen_dxrxsymp_vtype="   4";
+419        		end;
+420        	end;
+421
+422        	if .<scen_dx_vtime<0 then dropdx=1;
+423        	if .<scen_dxrx_vtime<0 then dropdxrx=1;
+424        	if .<scen_dxsymp_vtime<0 then dropdxsymp=1;
+425        	if .<scen_dxrxsymp_vtime<0 then dropdxrxsymp=1;
+426
+427        	label
+428        	scen_dx_inc="ADRD incident date for scenario using only dx"
+429        	scen_dx_vdt="Date of verification for scenario using only dx"
+430        	scen_dx_vtime="Verification time for scenario using only dx"
+431        	scen_dx_inctype="1-incident date is ADRD dx, 2-incident date is drug use, 3-incident date is dem symptom"
+432        	scen_dx_vtype="1-verification date is ADRD dx, 2-verification date is drug use, 3-verification date is dem symptom, 4-verified by death"
+433        	scen_dxrx_inc="ADRD incident date for scenario using dx and drugs"
+434        	scen_dxrx_vdt="Date of verification for scenario using dx and drugs"
+435        	scen_dxrx_vtime="Verification time for scenario using dx and drugs"
+436        	scen_dxrx_inctype="1-incident date is ADRD dx, 2-incident date is drug use, 3-incident date is dem symptom"
+437        	scen_dxrx_vtype="1-verification date is ADRD dx, 2-verification date is drug use, 3-verification date is dem symptom, 4-verified by death"
+438        	scen_dxsymp_inc="ADRD incident date for scenario using dx and symptoms"
+439        	scen_dxsymp_vdt="Date of verification for scenario using dx and symptoms"
+440        	scen_dxsymp_vtime="Verification time for scenario using dx and symptoms"
+441        	scen_dxsymp_inctype="1-incident date is ADRD dx, 2-incident date is drug use, 3-incident date is dem symptom"
+442        	scen_dxsymp_vtype="1-verification date is ADRD dx, 2-verification date is drug use, 3-verification date is dem symptom, 4-verified by death"
+443        	scen_dxrxsymp_inc="ADRD incident date for scenario using dx, drugs and symptoms"
+444        	scen_dxrxsymp_vdt="Date of verification for scenario using dx, drugs and symptoms"
+445        	scen_dxrxsymp_vtime="Verification time for scenario using dx, drugs and symptoms"
+446        	scen_dxrxsymp_inctype="1-incident date is ADRD dx, 2-incident date is drug use, 3-incident date is dem symptom"
+447        	scen_dxrxsymp_vtype="1-verification date is ADRD dx, 2-verification date is drug use, 3-verification date is dem symptom, 4-verified by death";
+448
+449        run;
+NOTE: DATA WORK.ANALYTICAL2
+
+NOTE: Missing values were generated as a result of performing an operation on missing values.
+      Each place is given by: (Number of times) at (Line):(Column).
+      10 at 142:30   26 at 365:39   26 at 370:53   26 at 376:56   26 at 382:68
+NOTE: A missing value is less than every number, so comparisons were true for missing
+      values. To leave them out, write "not missing(x) and" before the comparison.
+      Each place is given by: (Number of times) at (Line):(Column).
+      7 at 142:44   1 at 186:54   4 at 251:58   5 at 317:62   15 at 365:44   15 at 370:58   15 at 376:61   15 at 382:73
+
+NOTE: There were 15 observations read from the data set WORK.ANALYTICAL1.
+NOTE: The data set WORK.ANALYTICAL2 has 15 observations and 64 variables.
+NOTE: DATA elapsed:
+  wall  0.05 seconds
+  cpu   0.05 seconds
+450
+451        proc univariate data=analytical2 noprint
+452        	outtable=adrdinc_long_stats;
+453        run;
+NOTE: PROC UNIVARIATE
+NOTE: OUTTABLE dataset written to WORK.ADRDINC_LONG_STATS
+454
+455        proc print data=adrdinc_long_stats;
+456
+457        proc print data=analytical2 (obs=100); run;
+NOTE: PROC PRINT data=WORK.ADRDINC_LONG_STATS
+
+
+NOTE: There were 47 observations read from the data set WORK.ADRDINC_LONG_STATS.
+NOTE: PROC PRINT elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: PROC PRINT data=WORK.ANALYTICAL2
+
+
+NOTE: There were 15 observations read from the data set WORK.ANALYTICAL2.
+NOTE: PROC PRINT elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+458
+459        data &outlib..ADRDinc_&minyear._&maxyear.;
+460        	set analytical2;
+461        	by bene_id;
+462        	if last.bene_id;
+463        	keep bene_id scen: drop: samp;
+464        run;
+NOTE: DATA WORK.ADRDINC_2017_2018
+
+
+NOTE: There were 15 observations read from the data set WORK.ANALYTICAL2.
+NOTE: The data set WORK.ADRDINC_2017_2018 has 7 observations and 36 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds

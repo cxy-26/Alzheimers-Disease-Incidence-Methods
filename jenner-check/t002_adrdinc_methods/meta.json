@@ -1,0 +1,7 @@
+{
+  "bundle": "t002_adrdinc_methods",
+  "source_file": "build_analytical/ADRDinc_methods.sas",
+  "source_blob_sha": "af88ae5203c320841368a2cef094db8503add200",
+  "source_commit": "df0e532b902d75d0ad53c95a72a451af4148001c",
+  "notes": "ADRDinc_methods.sas unmodified apart from dropping the header include and narrowing minyear to 2017; mock dementia/drug/demog inputs in autoexec.sas"
+}

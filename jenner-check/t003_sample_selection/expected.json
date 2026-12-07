@@ -1,0 +1,13 @@
+{
+  "_captured_at": "2026-12-07T07:11:55.671387Z",
+  "_captured_run_id": "r_bde19b503080487dbbdcc9421ca451ca",
+  "status": "ok",
+  "exit_code": 1,
+  "log_contains": [
+    "NOTE: The data set WORK.STATS_OUTPUT has 7 observations and 26 variables."
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ]
+}
