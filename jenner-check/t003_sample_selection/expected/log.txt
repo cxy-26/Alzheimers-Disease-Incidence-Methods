@@ -1,0 +1,654 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* stand-ins for the permanent libraries named in header.sas */
+5          %let outlib=work;
+6          %let benedata=work;
+7
+8          /* small mock inputs with the columns the script reads */
+9          data bene_demog2018;
+10         	length bene_id $6 dropflag $1 race_bg sex $1;
+11         	do i=1 to 40;
+12         		bene_id=put(i,z6.);
+13         		dropflag=ifc(mod(i,17)=0,"Y","N");
+14         		race_bg=put(mod(i,7),1.);
+15         		sex=put(mod(i,2)+1,1.);
+16         		birth_date=mdy(3,1,1925+mod(i*3,20));
+17         		death_date=.;
+18         		output;
+19         	end;
+20         	format birth_date death_date date9.;
+21         	drop i;
+22         run;
+NOTE: DATA WORK.BENE_DEMOG2018
+
+
+NOTE: The data set WORK.BENE_DEMOG2018 has 40 observations and 6 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+23
+24         %macro mockstatus;
+25         %do yr=2015 %to 2018;
+26         data bene_status_year&yr;
+27         	length bene_id $6 enrFFS_allyr ptD_allyr $1;
+28         	do i=1 to 40;
+29         		bene_id=put(i,z6.);
+30         		age_beg=&yr-(1925+mod(i*3,20))-1+(i>0);
+31         		enrFFS_allyr=ifc(mod(i,11)=0 and &yr=2016,"N","Y");
+32         		enrAB_mo_yr=ifn(mod(i,13)=0 and &yr=2015,11,12);
+33         		ptD_allyr=ifc(mod(i,7)=0 and &yr=2017,"N","Y");
+34         		output;
+35         	end;
+36         	drop i;
+37         run;
+38         %end;
+39         %mend;
+40         %mockstatus;
+NOTE: DATA WORK.BENE_STATUS_YEAR2015
+
+
+NOTE: The data set WORK.BENE_STATUS_YEAR2015 has 40 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.BENE_STATUS_YEAR2016
+
+
+NOTE: The data set WORK.BENE_STATUS_YEAR2016 has 40 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.BENE_STATUS_YEAR2017
+
+
+NOTE: The data set WORK.BENE_STATUS_YEAR2017 has 40 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.BENE_STATUS_YEAR2018
+
+
+NOTE: The data set WORK.BENE_STATUS_YEAR2018 has 40 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+41
+42         /*********************************************************************************************/
+43         TITLE1 'AD Prevalence';
+44
+45         * AUTHOR: Patricia Ferido;
+46
+47         * DATE: 4/20/2018;
+48
+49         * PURPOSE: Selecting Sample
+50         					- Require over 65+ in year
+51         					- Require FFS, enr AB and Part D in all 12 months in year t-2 and t-1
+52         					- Require FFS, enr AB and Part D all year enrollment in year t
+53         						(does not need to be 12 months and allows for death)
+54         					- Drop those of Native American and unknown ethnicity;
+55
+56         * INPUT: bene_status_yearYYYY, bene_demog2016;
+57         * OUTPUT: samp_3yrffsptd_0316;
+58
+59         options compress=yes nocenter ls=150 ps=200 errors=5 mprint merror
+60         	mergenoby=warn varlenchk=error dkricond=error dkrocond=error msglevel=i;
+NOTE: Option COMPRESS changed to YES.
+NOTE: Option LS changed to 150.
+NOTE: Option PS changed to 200.
+NOTE: Option ERRORS changed to 5.
+NOTE: Option MERGENOBY changed to WARN.
+NOTE: Option VARLENCHK changed to ERROR.
+NOTE: Option DKRICOND changed to ERROR.
+NOTE: Option DKROCOND changed to ERROR.
+NOTE: Option MSGLEVEL changed to I.
+61         /*********************************************************************************************/
+62
+63         ***** Running header;
+64
+65         ***** Formats;
+66         proc format;
+67         	value $raceft
+68         		"0"="Unknown"
+69         		"1"="Non-Hispanic White"
+70         		"2"="Black"
+71         		"3"="Other"
+72         		"4"="Asian/Pacific Islander"
+73         		"5"="Hispanic"
+74         		"6"="American Indian/Alaska Native"
+75         		"7"="All Races";
+76         	value $sexft
+77         		"1"="Male"
+78         		"2"="Female";
+79         	value agegroup
+80         		low-<75 = "1. <75"
+81         		75-84  = "2. 75-84"
+82         		85 - high = "3. 85+";
+83         run;
+NOTE: PROC FORMAT library=WORK
+
+NOTE: FORMAT $raceft defined (8 ranges).
+NOTE: FORMAT $sexft defined (2 ranges).
+NOTE: FORMAT agegroup defined (3 ranges).
+84
+85         ***** Years of data;
+86         %let mindatayear=2015; /* narrowed to the years of the sample data */
+87         %let maxdatayear=2018;
+88
+89         ***** Years of sample;
+90         %let minsampyear=2017; /* narrowed to the years of the sample data */
+91         %let maxsampyear=2018;
+92
+93         **** Step 1: Merge together bene_status yearly files;
+94         %macro mergebene;
+95         %do year=&mindatayear %to &maxdatayear;
+96         %if &year<2006 %then %do;
+97         	data bene&year;
+98         		set &benedata..bene_status_year&year (keep=bene_id age_beg enrFFS_allyr enrAB_mo_yr);
+99         		rename age_beg=age_beg&year enrFFS_allyr=enrFFS_allyr&year enrAB_mo_yr=enrAB_mo_yr&year;
+100        	run;
+101        %end;
+102        %else %do;
+103        	data bene&year;
+104        		set &benedata..bene_status_year&year (keep=bene_id age_beg enrFFS_allyr enrAB_mo_yr ptD_allyr);
+105        		rename age_beg=age_beg&year enrFFS_allyr=enrFFS_allyr&year enrAB_mo_yr=enrAB_mo_yr&year ptD_allyr=ptD_allyr&year;
+106        	run;
+107        %end;
+108        %end;
+109
+110        data benestatus;
+111        	merge bene&mindatayear-bene&maxdatayear;
+112        	by bene_id;
+113        run;
+114        %mend;
+115
+116        %mergebene;
+MPRINT(MERGEBENE):   data bene2015;
+MPRINT(MERGEBENE):   set work.bene_status_year2015 (keep=bene_id age_beg enrFFS_allyr enrAB_mo_yr ptD_allyr);
+MPRINT(MERGEBENE):   rename age_beg=age_beg2015 enrFFS_allyr=enrFFS_allyr2015 enrAB_mo_yr=enrAB_mo_yr2015 ptD_allyr=ptD_allyr2015;
+MPRINT(MERGEBENE):   run;
+MPRINT(MERGEBENE):   data bene2016;
+MPRINT(MERGEBENE):   set work.bene_status_year2016 (keep=bene_id age_beg enrFFS_allyr enrAB_mo_yr ptD_allyr);
+MPRINT(MERGEBENE):   rename age_beg=age_beg2016 enrFFS_allyr=enrFFS_allyr2016 enrAB_mo_yr=enrAB_mo_yr2016 ptD_allyr=ptD_allyr2016;
+MPRINT(MERGEBENE):   run;
+MPRINT(MERGEBENE):   data bene2017;
+MPRINT(MERGEBENE):   set work.bene_status_year2017 (keep=bene_id age_beg enrFFS_allyr enrAB_mo_yr ptD_allyr);
+MPRINT(MERGEBENE):   rename age_beg=age_beg2017 enrFFS_allyr=enrFFS_allyr2017 enrAB_mo_yr=enrAB_mo_yr2017 ptD_allyr=ptD_allyr2017;
+MPRINT(MERGEBENE):   run;
+MPRINT(MERGEBENE):   data bene2018;
+MPRINT(MERGEBENE):   set work.bene_status_year2018 (keep=bene_id age_beg enrFFS_allyr enrAB_mo_yr ptD_allyr);
+MPRINT(MERGEBENE):   rename age_beg=age_beg2018 enrFFS_allyr=enrFFS_allyr2018 enrAB_mo_yr=enrAB_mo_yr2018 ptD_allyr=ptD_allyr2018;
+MPRINT(MERGEBENE):   run;
+MPRINT(MERGEBENE):   data benestatus;
+MPRINT(MERGEBENE):   merge bene2015-bene2018;
+MPRINT(MERGEBENE):   by bene_id;
+MPRINT(MERGEBENE):   run;
+NOTE: DATA WORK.BENE2015
+
+
+NOTE: There were 40 observations read from the data set WORK.BENE_STATUS_YEAR2015.
+NOTE: The data set WORK.BENE2015 has 40 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.BENE2016
+
+
+NOTE: There were 40 observations read from the data set WORK.BENE_STATUS_YEAR2016.
+NOTE: The data set WORK.BENE2016 has 40 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.BENE2017
+
+
+NOTE: There were 40 observations read from the data set WORK.BENE_STATUS_YEAR2017.
+NOTE: The data set WORK.BENE2017 has 40 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.BENE2018
+
+
+NOTE: There were 40 observations read from the data set WORK.BENE_STATUS_YEAR2018.
+NOTE: The data set WORK.BENE2018 has 40 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.BENESTATUS
+
+
+NOTE: There were 40 observations read from the data set WORK.BENE2015.
+NOTE: There were 40 observations read from the data set WORK.BENE2016.
+NOTE: There were 40 observations read from the data set WORK.BENE2017.
+NOTE: There were 40 observations read from the data set WORK.BENE2018.
+NOTE: The data set WORK.BENESTATUS has 40 observations and 17 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+117
+118        **** Step 2: Merge to bene_demog which has standardized demographic variables & flag sample;
+119        %macro sample;
+120        data &outlib..samp_3yrffsptd_0718;
+121        	merge benestatus (in=a) &benedata..bene_demog2018 (in=b keep=bene_id dropflag race_bg sex birth_date death_date);
+122        	by bene_id;
+123        	if a and b;
+124
+125        	* Dropping native american, unknown and other race and ad diagnosis before 2004;
+126        	race_drop=(race_bg in("","0","3","6"));
+127
+128        	%do year=&minsampyear %to &maxsampyear;
+129
+130        		%let prev1_year=%eval(&year-1);
+131        		%let prev2_year=%eval(&year-2);
+132
+133        		* Age groups;
+134        		age_group&year=put(age_beg&year,agegroup.);
+135
+136        		* First, doing Part D years where you cant look back due to enrollment issues in 2006;
+137        		* Second, doing Part D year with only 1 year lookback;
+138        		* Third, doing Part D years with two year lookback;
+139        		%if &year<=2007 %then %do;
+140
+141        			%let ptdprev1_year=&year;
+142        			%let ptdprev2_year=&year;
+143
+144        			* limiting to age 67 and in FFS and Part D in 2 previous years;
+145        			if age_beg&year>=67
+146        			and race_drop=0
+147        			and dropflag="N"
+148        			and (enrFFS_allyr&prev2_year="Y" and enrFFS_allyr&prev1_year="Y" and enrFFS_allyr&year="Y")
+149        			and (enrAB_mo_yr&prev2_year=12 and enrAB_mo_yr&prev1_year=12)
+150        			and (ptD_allyr&ptdprev2_year="Y" and ptd_allyr&ptdprev1_year="Y" and ptd_allyr&year="Y")
+151        			then insamp&year=1;
+152        			else insamp&year=0;
+153
+154        		%end;
+155
+156        		%if &year=2008 %then %do;
+157
+158        			%let ptdprev1_year=%eval(&year-1);
+159        			%let ptdprev2_year=%eval(&year-1);
+160
+161        			* limiting to age 67 and in FFS and Part D in 2 previous years;
+162        			if age_beg&year>=67
+163        			and race_drop=0
+164        			and dropflag="N"
+165        			and (enrFFS_allyr&prev2_year="Y" and enrFFS_allyr&prev1_year="Y" and enrFFS_allyr&year="Y")
+166        			and (enrAB_mo_yr&prev2_year=12 and enrAB_mo_yr&prev1_year=12)
+167        			and (ptD_allyr&ptdprev2_year="Y" and ptd_allyr&ptdprev1_year="Y" and ptd_allyr&year="Y")
+168        			then insamp&year=1;
+169        			else insamp&year=0;
+170
+171        		%end;
+172
+173        		%else %if &year>2008 %then %do;
+174
+175        			%let ptdprev1_year=%eval(&year-1);
+176        			%let ptdprev2_year=%eval(&year-2);
+177
+178        			* Limiting to age 67 and in FFS and Part D in 2 previous years;
+179        			if age_beg&year>=67
+180        			and race_drop=0
+181        			and dropflag="N"
+182        			and (enrFFS_allyr&prev2_year="Y" and enrFFS_allyr&prev1_year="Y" and enrFFS_allyr&year="Y")
+183        			and (enrAB_mo_yr&prev2_year=12 and enrAB_mo_yr&prev1_year=12)
+184        			and (ptD_allyr&ptdprev2_year="Y" and ptd_allyr&ptdprev1_year="Y" and ptd_allyr&year="Y")
+185        			then insamp&year=1;
+186        			else insamp&year=0;
+187
+188        		%end;
+189
+190
+191        	%end;
+192
+193        	anysamp=max(of insamp&minsampyear-insamp&maxsampyear);
+194
+195        run;
+196        %mend;
+197
+198        %sample;
+MPRINT(SAMPLE):   data work.samp_3yrffsptd_0718;
+MPRINT(SAMPLE):   merge benestatus (in=a) work.bene_demog2018 (in=b keep=bene_id dropflag race_bg sex birth_date death_date);
+MPRINT(SAMPLE):   by bene_id;
+MPRINT(SAMPLE):   if a and b;
+MPRINT(SAMPLE):   * Dropping native american, unknown and other race and ad diagnosis before 2004;
+MPRINT(SAMPLE):   race_drop=(race_bg in("","0","3","6"));
+MPRINT(SAMPLE):   * Age groups;
+MPRINT(SAMPLE):   age_group2017=put(age_beg2017,agegroup.);
+MPRINT(SAMPLE):   * First, doing Part D years where you cant look back due to enrollment issues in 2006;
+MPRINT(SAMPLE):   * Second, doing Part D year with only 1 year lookback;
+MPRINT(SAMPLE):   * Third, doing Part D years with two year lookback;
+MPRINT(SAMPLE):   * Limiting to age 67 and in FFS and Part D in 2 previous years;
+MPRINT(SAMPLE):   if age_beg2017>=67 and race_drop=0 and dropflag="N" and (enrFFS_allyr2015="Y" and enrFFS_allyr2016="Y" and enrFFS_allyr2017="Y") and (enrAB_mo_yr2015=12 and enrAB_mo_yr2016=12) and (ptD_allyr2015="Y" and ptd_allyr2016="Y" and ptd_allyr2017="Y") then insamp2017=1;
+MPRINT(SAMPLE):   else insamp2017=0;
+MPRINT(SAMPLE):   * Age groups;
+MPRINT(SAMPLE):   age_group2018=put(age_beg2018,agegroup.);
+MPRINT(SAMPLE):   * First, doing Part D years where you cant look back due to enrollment issues in 2006;
+MPRINT(SAMPLE):   * Second, doing Part D year with only 1 year lookback;
+MPRINT(SAMPLE):   * Third, doing Part D years with two year lookback;
+MPRINT(SAMPLE):   * Limiting to age 67 and in FFS and Part D in 2 previous years;
+MPRINT(SAMPLE):   if age_beg2018>=67 and race_drop=0 and dropflag="N" and (enrFFS_allyr2016="Y" and enrFFS_allyr2017="Y" and enrFFS_allyr2018="Y") and (enrAB_mo_yr2016=12 and enrAB_mo_yr2017=12) and (ptD_allyr2016="Y" and ptd_allyr2017="Y" and ptd_allyr2018="Y") then insamp2018=1;
+MPRINT(SAMPLE):   else insamp2018=0;
+MPRINT(SAMPLE):   anysamp=max(of insamp2017-insamp2018);
+MPRINT(SAMPLE):   run;
+NOTE: DATA WORK.SAMP_3YRFFSPTD_0718
+
+
+NOTE: There were 40 observations read from the data set WORK.BENESTATUS.
+NOTE: There were 40 observations read from the data set WORK.BENE_DEMOG2018.
+NOTE: The data set WORK.SAMP_3YRFFSPTD_0718 has 40 observations and 28 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+199
+200        ***** Step 3: Sample Statistics;
+201        %macro stats;
+202
+203        * By year;
+204        %do year=&minsampyear %to &maxsampyear;
+205        proc freq data=&outlib..samp_3yrffsptd_0718 noprint;
+206        	where insamp&year=1;
+207        	format race_bg $raceft. sex $sexft.;
+208        	table race_bg / out=byrace_&year;
+209        	table age_group&year / out=byage_&year;
+210        	table sex / out=bysex_&year;
+211        run;
+212
+213        proc transpose data=byrace_&year out=byrace_&year._t (drop=_name_ _label_); var count; id race_bg; run;
+214        proc transpose data=byage_&year out=byage_&year._t (drop=_name_ _label_); var count; id age_group&year; run;
+215        proc transpose data=bysex_&year out=bysex_&year._t (drop=_name_ _label_); var count; id sex; run;
+216
+217        proc contents data=byrace_&year._t; run;
+218        proc contents data=byage_&year._t; run;
+219        proc contents data=bysex_&year._t; run;
+220
+221        proc means data=&outlib..samp_3yrffsptd_0718 noprint;
+222        	where insamp&year=1;
+223        	output out=avgage_&year (drop=_type_ rename=_freq_=total_bene) mean(age_beg&year)=avgage;
+224        run;
+225
+226        data stats&year;
+227        	length year $7.;
+228        	merge byrace_&year._t byage_&year._t bysex_&year._t avgage_&year;
+229        	year="&year";
+230        run;
+231        %end;
+232
+233        * Overall - only from 2007 to 2013;
+234        proc means data=&outlib..samp_3yrffsptd_0718 noprint;
+235        	where anysamp;
+236        	output out=totalsamp_all (drop=_type_ rename=_freq_=total_bene);
+237        run;
+238
+239        proc freq data=&outlib..samp_3yrffsptd_0718 noprint;
+240        	where anysamp=1;
+241        	format race_bg $raceft. sex $sexft.;
+242        	table race_bg / out=byrace_all;
+243        	table sex / out=bysex_all;
+244        run;
+245
+246        proc transpose data=byrace_all out=byrace_all_t (drop=_name_ _label_); var count; id race_bg; run;
+247        proc transpose data=bysex_all out=bysex_all_t (drop=_name_ _label_); var count; id sex; run;
+248
+249        data allages;
+250        	set
+251        	%do year=&minsampyear %to &maxsampyear;
+252        		&outlib..samp_3yrffsptd_0718 (where=(insamp&year=1) keep=insamp&year bene_id age_beg&year rename=(age_beg&year=age_beg))
+253        	%end;;
+254        run;
+255
+256        proc means data=allages;
+257        	var age_beg;
+258        	output out=avgage_all (drop=_type_ _freq_) mean=avgage;
+259        run;
+260
+261        data statsoverall;
+262        	merge byrace_all_t bysex_all_t avgage_all totalsamp_all;
+263        	year="all";
+264        run;
+265
+266        data stats_output;
+267        	set stats&minsampyear-stats&maxsampyear statsoverall;
+268        run;
+269        %mend;
+270
+271        %stats;
+MPRINT(STATS):   * By year;
+MPRINT(STATS):   proc freq data=work.samp_3yrffsptd_0718 noprint;
+MPRINT(STATS):   where insamp2017=1;
+MPRINT(STATS):   format race_bg $raceft. sex $sexft.;
+MPRINT(STATS):   table race_bg / out=byrace_2017;
+MPRINT(STATS):   table age_group2017 / out=byage_2017;
+MPRINT(STATS):   table sex / out=bysex_2017;
+MPRINT(STATS):   run;
+MPRINT(STATS):   proc transpose data=byrace_2017 out=byrace_2017_t (drop=_name_ _label_);
+MPRINT(STATS):   var count;
+MPRINT(STATS):   id race_bg;
+MPRINT(STATS):   run;
+MPRINT(STATS):   proc transpose data=byage_2017 out=byage_2017_t (drop=_name_ _label_);
+MPRINT(STATS):   var count;
+MPRINT(STATS):   id age_group2017;
+MPRINT(STATS):   run;
+MPRINT(STATS):   proc transpose data=bysex_2017 out=bysex_2017_t (drop=_name_ _label_);
+MPRINT(STATS):   var count;
+MPRINT(STATS):   id sex;
+MPRINT(STATS):   run;
+MPRINT(STATS):   proc contents data=byrace_2017_t;
+MPRINT(STATS):   run;
+MPRINT(STATS):   proc contents data=byage_2017_t;
+MPRINT(STATS):   run;
+MPRINT(STATS):   proc contents data=bysex_2017_t;
+MPRINT(STATS):   run;
+MPRINT(STATS):   proc means data=work.samp_3yrffsptd_0718 noprint;
+MPRINT(STATS):   where insamp2017=1;
+MPRINT(STATS):   output out=avgage_2017 (drop=_type_ rename=_freq_=total_bene) mean(age_beg2017)=avgage;
+MPRINT(STATS):   run;
+MPRINT(STATS):   data stats2017;
+MPRINT(STATS):   length year $7.;
+MPRINT(STATS):   merge byrace_2017_t byage_2017_t bysex_2017_t avgage_2017;
+MPRINT(STATS):   year="2017";
+MPRINT(STATS):   run;
+MPRINT(STATS):   proc freq data=work.samp_3yrffsptd_0718 noprint;
+MPRINT(STATS):   where insamp2018=1;
+MPRINT(STATS):   format race_bg $raceft. sex $sexft.;
+MPRINT(STATS):   table race_bg / out=byrace_2018;
+MPRINT(STATS):   table age_group2018 / out=byage_2018;
+MPRINT(STATS):   table sex / out=bysex_2018;
+MPRINT(STATS):   run;
+MPRINT(STATS):   proc transpose data=byrace_2018 out=byrace_2018_t (drop=_name_ _label_);
+MPRINT(STATS):   var count;
+MPRINT(STATS):   id race_bg;
+MPRINT(STATS):   run;
+MPRINT(STATS):   proc transpose data=byage_2018 out=byage_2018_t (drop=_name_ _label_);
+MPRINT(STATS):   var count;
+MPRINT(STATS):   id age_group2018;
+MPRINT(STATS):   run;
+MPRINT(STATS):   proc transpose data=bysex_2018 out=bysex_2018_t (drop=_name_ _label_);
+MPRINT(STATS):   var count;
+MPRINT(STATS):   id sex;
+MPRINT(STATS):   run;
+MPRINT(STATS):   proc contents data=byrace_2018_t;
+MPRINT(STATS):   run;
+MPRINT(STATS):   proc contents data=byage_2018_t;
+MPRINT(STATS):   run;
+MPRINT(STATS):   proc contents data=bysex_2018_t;
+MPRINT(STATS):   run;
+MPRINT(STATS):   proc means data=work.samp_3yrffsptd_0718 noprint;
+MPRINT(STATS):   where insamp2018=1;
+MPRINT(STATS):   output out=avgage_2018 (drop=_type_ rename=_freq_=total_bene) mean(age_beg2018)=avgage;
+MPRINT(STATS):   run;
+MPRINT(STATS):   data stats2018;
+MPRINT(STATS):   length year $7.;
+MPRINT(STATS):   merge byrace_2018_t byage_2018_t bysex_2018_t avgage_2018;
+MPRINT(STATS):   year="2018";
+MPRINT(STATS):   run;
+MPRINT(STATS):   * Overall - only from 2007 to 2013;
+MPRINT(STATS):   proc means data=work.samp_3yrffsptd_0718 noprint;
+MPRINT(STATS):   where anysamp;
+MPRINT(STATS):   output out=totalsamp_all (drop=_type_ rename=_freq_=total_bene);
+MPRINT(STATS):   run;
+MPRINT(STATS):   proc freq data=work.samp_3yrffsptd_0718 noprint;
+MPRINT(STATS):   where anysamp=1;
+MPRINT(STATS):   format race_bg $raceft. sex $sexft.;
+MPRINT(STATS):   table race_bg / out=byrace_all;
+MPRINT(STATS):   table sex / out=bysex_all;
+MPRINT(STATS):   run;
+MPRINT(STATS):   proc transpose data=byrace_all out=byrace_all_t (drop=_name_ _label_);
+MPRINT(STATS):   var count;
+MPRINT(STATS):   id race_bg;
+MPRINT(STATS):   run;
+MPRINT(STATS):   proc transpose data=bysex_all out=bysex_all_t (drop=_name_ _label_);
+MPRINT(STATS):   var count;
+MPRINT(STATS):   id sex;
+MPRINT(STATS):   run;
+MPRINT(STATS):   data allages;
+MPRINT(STATS):   set work.samp_3yrffsptd_0718 (where=(insamp2017=1) keep=insamp2017 bene_id age_beg2017 rename=(age_beg2017=age_beg)) work.samp_3yrffsptd_0718 (where=(insamp2018=1) keep=insamp2018 bene_id age_beg2018 rename=(age_beg2018=age_beg)) ;
+MPRINT(STATS):   run;
+MPRINT(STATS):   proc means data=allages;
+MPRINT(STATS):   var age_beg;
+MPRINT(STATS):   output out=avgage_all (drop=_type_ _freq_) mean=avgage;
+MPRINT(STATS):   run;
+MPRINT(STATS):   data statsoverall;
+MPRINT(STATS):   merge byrace_all_t bysex_all_t avgage_all totalsamp_all;
+MPRINT(STATS):   year="all";
+MPRINT(STATS):   run;
+MPRINT(STATS):   data stats_output;
+MPRINT(STATS):   set stats2017-stats2018 statsoverall;
+MPRINT(STATS):   run;
+NOTE: PROC FREQ
+NOTE: Output dataset WORK.BYRACE_2017 has 4 observations and 3 variables.
+NOTE: Output dataset WORK.BYAGE_2017 has 2 observations and 3 variables.
+NOTE: Output dataset WORK.BYSEX_2017 has 2 observations and 3 variables.
+NOTE: PROC FREQ statement used.
+NOTE: PROC TRANSPOSE data=WORK.BYRACE_2017
+
+NOTE: The data set WORK.BYRACE_2017_T has 1 observations and 4 variables.
+NOTE: PROC TRANSPOSE data=WORK.BYAGE_2017
+
+NOTE: The data set WORK.BYAGE_2017_T has 1 observations and 2 variables.
+NOTE: PROC TRANSPOSE data=WORK.BYSEX_2017
+
+NOTE: The data set WORK.BYSEX_2017_T has 1 observations and 2 variables.
+NOTE: PROC CONTENTS data=WORK.BYRACE_2017_T
+
+NOTE: PROC CONTENTS data=WORK.BYAGE_2017_T
+
+NOTE: PROC CONTENTS data=WORK.BYSEX_2017_T
+
+NOTE: PROC MEANS
+NOTE: Output dataset WORK.AVGAGE_2017 has 1 observations and 2 variables.
+NOTE: PROC MEANS statement used.
+NOTE: DATA WORK.STATS2017
+
+WARNING: No BY statement was specified for a MERGE statement.
+NOTE: MERGE statement used without BY variables. Performing positional merge (row 1 with row 1, etc.).
+
+NOTE: There were 1 observations read from the data set WORK.BYRACE_2017_T.
+NOTE: There were 1 observations read from the data set WORK.BYAGE_2017_T.
+NOTE: There were 1 observations read from the data set WORK.BYSEX_2017_T.
+NOTE: There were 1 observations read from the data set WORK.AVGAGE_2017.
+NOTE: The data set WORK.STATS2017 has 1 observations and 11 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: PROC FREQ
+NOTE: Output dataset WORK.BYRACE_2018 has 4 observations and 3 variables.
+NOTE: Output dataset WORK.BYAGE_2018 has 2 observations and 3 variables.
+NOTE: Output dataset WORK.BYSEX_2018 has 2 observations and 3 variables.
+NOTE: PROC FREQ statement used.
+NOTE: PROC TRANSPOSE data=WORK.BYRACE_2018
+
+NOTE: The data set WORK.BYRACE_2018_T has 1 observations and 4 variables.
+NOTE: PROC TRANSPOSE data=WORK.BYAGE_2018
+
+NOTE: The data set WORK.BYAGE_2018_T has 1 observations and 2 variables.
+NOTE: PROC TRANSPOSE data=WORK.BYSEX_2018
+
+NOTE: The data set WORK.BYSEX_2018_T has 1 observations and 2 variables.
+NOTE: PROC CONTENTS data=WORK.BYRACE_2018_T
+
+NOTE: PROC CONTENTS data=WORK.BYAGE_2018_T
+
+NOTE: PROC CONTENTS data=WORK.BYSEX_2018_T
+
+NOTE: PROC MEANS
+NOTE: Output dataset WORK.AVGAGE_2018 has 1 observations and 2 variables.
+NOTE: PROC MEANS statement used.
+NOTE: DATA WORK.STATS2018
+
+WARNING: No BY statement was specified for a MERGE statement.
+NOTE: MERGE statement used without BY variables. Performing positional merge (row 1 with row 1, etc.).
+
+NOTE: There were 1 observations read from the data set WORK.BYRACE_2018_T.
+NOTE: There were 1 observations read from the data set WORK.BYAGE_2018_T.
+NOTE: There were 1 observations read from the data set WORK.BYSEX_2018_T.
+NOTE: There were 1 observations read from the data set WORK.AVGAGE_2018.
+NOTE: The data set WORK.STATS2018 has 1 observations and 11 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: PROC MEANS
+NOTE: Output dataset WORK.TOTALSAMP_ALL has 5 observations and 16 variables.
+NOTE: PROC MEANS statement used.
+NOTE: PROC FREQ
+NOTE: Output dataset WORK.BYRACE_ALL has 4 observations and 3 variables.
+NOTE: Output dataset WORK.BYSEX_ALL has 2 observations and 3 variables.
+NOTE: PROC FREQ statement used.
+NOTE: PROC TRANSPOSE data=WORK.BYRACE_ALL
+
+NOTE: The data set WORK.BYRACE_ALL_T has 1 observations and 4 variables.
+NOTE: PROC TRANSPOSE data=WORK.BYSEX_ALL
+
+NOTE: The data set WORK.BYSEX_ALL_T has 1 observations and 2 variables.
+NOTE: DATA WORK.ALLAGES
+
+
+NOTE: There were 19 observations read from the data set WORK.SAMP_3YRFFSPTD_0718.
+      WHERE insamp2017=1;
+NOTE: There were 21 observations read from the data set WORK.SAMP_3YRFFSPTD_0718.
+      WHERE insamp2018=1;
+NOTE: The data set WORK.ALLAGES has 40 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: PROC MEANS
+NOTE: Output dataset WORK.AVGAGE_ALL has 1 observations and 1 variables.
+NOTE: PROC MEANS statement used.
+NOTE: DATA WORK.STATSOVERALL
+
+WARNING: No BY statement was specified for a MERGE statement.
+NOTE: MERGE statement used without BY variables. Performing positional merge (row 1 with row 1, etc.).
+
+NOTE: There were 1 observations read from the data set WORK.BYRACE_ALL_T.
+NOTE: There were 1 observations read from the data set WORK.BYSEX_ALL_T.
+NOTE: There were 1 observations read from the data set WORK.AVGAGE_ALL.
+NOTE: There were 5 observations read from the data set WORK.TOTALSAMP_ALL.
+NOTE: The data set WORK.STATSOVERALL has 5 observations and 24 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.STATS_OUTPUT
+
+
+NOTE: There were 1 observations read from the data set WORK.STATS2017.
+NOTE: There were 1 observations read from the data set WORK.STATS2018.
+NOTE: There were 5 observations read from the data set WORK.STATSOVERALL.
+NOTE: The data set WORK.STATS_OUTPUT has 7 observations and 26 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+272
+273        proc print data=stats_output; run;
+NOTE: PROC PRINT data=WORK.STATS_OUTPUT
+
+
+NOTE: There were 7 observations read from the data set WORK.STATS_OUTPUT.
+NOTE: PROC PRINT elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+274        proc contents data=&outlib..samp_3yrffsptd_0718; run;
+NOTE: PROC CONTENTS data=WORK.SAMP_3YRFFSPTD_0718
+
+275
